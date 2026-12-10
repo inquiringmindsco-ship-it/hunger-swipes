@@ -279,16 +279,6 @@ export default function SwipePage() {
     )
   }, [])
 
-  useEffect(() => {
-    if (locationState === 'idle') requestLocation()
-  }, [locationState, requestLocation])
-
-  useEffect(() => {
-    if (!coordinates || feedTab !== 'for-you' || !preferencesReady || authLoading || !discoveryModeReady) return
-    setFeedTab('nearby')
-    void fetchDishes({ reset: true, nextMode: 'nearby' })
-  }, [authLoading, coordinates, discoveryModeReady, feedTab, preferencesReady])
-
   const doAdvance = useCallback(() => {
     const pending = pendingAdvance.current
     if (!pending) { actionLock.current = false; return }
@@ -373,7 +363,6 @@ export default function SwipePage() {
     setShowFilters(false)
     void fetchDishes({ reset: true, nextFilters: EMPTY_FILTERS, nextMode: 'for-you', nextDiscoveryMode: discoveryMode })
   }
-  const changeMode = (mode: typeof feedTab) => { setFeedTab(mode); if (mode === 'nearby' && !coordinates && locationState === 'idle') requestLocation() }
   const changeRadius = (nextRadius: number) => {
     const nextPreferences = { ...preferences, distanceMiles: nextRadius }
     setRadius(nextRadius)
@@ -711,7 +700,7 @@ export default function SwipePage() {
           </div>
         </div>
       )}
-      <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} filters={filters} onChange={setFilters} onApply={applyFilters} onClear={clearFilters} mode={feedTab} onModeChange={changeMode} canUseFollowing={Boolean(user)} radius={radius} onRadiusChange={changeRadius} locationState={locationState} onRequestLocation={requestLocation} />
+      <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} filters={filters} onChange={setFilters} onApply={applyFilters} onClear={clearFilters} mode={feedTab} onModeChange={setFeedTab} canUseFollowing={Boolean(user)} radius={radius} onRadiusChange={changeRadius} locationState={locationState} onRequestLocation={requestLocation} />
       <MobileNav />
       <TutorialCoachMark open={showDiscoverTour} steps={DISCOVER_TOUR_STEPS} storageKey={DISCOVER_TOUR_KEY} onClose={closeDiscoverTour} />
     </div>

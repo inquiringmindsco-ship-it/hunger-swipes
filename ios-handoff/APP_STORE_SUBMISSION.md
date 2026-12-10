@@ -4,7 +4,7 @@
 
 **Name:** Hunger Swipes
 
-**Subtitle:** Swipe food. Find your next meal.
+**Subtitle:** Swipe to find your next meal
 
 **Promotional text:** Discover real dishes from local food businesses and community food posts—one swipe at a time.
 
@@ -14,7 +14,7 @@ Hunger Swipes makes finding your next meal visual, local, and simple.
 
 Swipe through real dishes from nearby food businesses and community food posts. Save what looks good, pass on what does not, and come back to your favorites when you are ready to eat.
 
-Use EAT to discover dishes, MAKE to explore recipes and food ideas, and EXPLORE to find local sellers. Post food you have tried, build your food profile, and keep your discoveries organized in Saved and History.
+Use EAT to discover dishes and EXPLORE to find local sellers. Post food you have tried, build your food profile, and keep your discoveries organized in Saved and History.
 
 Hunger Swipes currently highlights the St. Louis area as we grow our local food community.
 
@@ -38,36 +38,23 @@ The location permission is used to show nearby food. Camera and photo-library pe
 
 ## Privacy label working answers
 
-Declare the following as **linked to the user** and used for **App Functionality**, not tracking:
+The App Privacy draft covers Name, Email Address, Other User Contact Info, Photos or Videos, Other User Content, User ID, and Product Interaction. These support account access, food discovery, community posts, and profile features. Confirm Personalization and Analytics for Product Interaction because the app ranks content and records engagement.
 
-- Contact Info: email address; name and phone number when voluntarily provided.
-- Location: precise location when the user enables nearby discovery.
-- User Content: photos, posts, profile information, comments, and recipes.
-- Identifiers: user ID and push-notification device token.
-- Usage Data: swipes, saves, follows, history, and other product interactions.
-
-Payment card details are handled by Stripe and are not stored by Hunger Swipes. Confirm App Store Connect's Purchases answer against the production payment configuration before submission. Select **No** for tracking unless the production data practices change.
+Confirm phone collection in seller flows, precise coordinate retention in hosting and mapping logs, and third-party tracking before publication. The current notification code handles the APNs token on device. The iOS release keeps paid recipe unlocking and Swipe Bucks redemption unavailable.
 
 ## Screenshots
 
-Upload at least one portrait iPhone screenshot; use the current 6.9-inch accepted size from Apple. Recommended release set:
-
-1. Discover food nearby — food card and EAT tab.
-2. Save what you want — right-swipe confirmation/countdown.
-3. Explore your way — EAT / MAKE / EXPLORE.
-4. Share real food — Post flow.
-5. Keep it organized — tiled Profile dashboard, Saved, and History.
-
-Screenshots must show production-like content, must not contain debug overlays, and must not claim delivery or ordering features that are not live.
+Apple requires at least one screenshot for iPhone with Dynamic Island (medium display). Use actual native captures at 1206 × 2622 or 1179 × 2556. Start with Discover and use real catalog content throughout.
 
 ## Release selections
 
 - Version: 1.0
-- Build: 18
+- Candidate build: 19
 - Platform: iPhone only
 - Minimum iOS: 15.0
 - Category: Food & Drink
 - Secondary category: Lifestyle (optional)
-- Availability: Manual release after approval
+- Pricing and availability: Free in the United States
+- Release: Manual after approval
 - Encryption: only exempt/system-provided encryption; `ITSAppUsesNonExemptEncryption` is `NO`.
 - Review contact and demo-account credentials: enter securely in App Store Connect; never commit them.

@@ -77,6 +77,13 @@ test('nearby exhaustion asks before expanding and does not loop the same dishes'
   })
 
   await page.goto('/swipe')
+  await expect(page.getByRole('heading', { name: 'Test Dish 1' })).toBeVisible()
+  await expect(page.getByText('Only 2 nearby dishes within 3 mi · Look farther')).not.toBeVisible()
+  await page.getByRole('button', { name: /filters/i }).click()
+  await page.getByRole('radio', { name: 'nearby' }).click()
+  await page.getByRole('button', { name: 'Use my location' }).click()
+  await expect(page.getByRole('button', { name: 'Location ready' })).toBeVisible()
+  await page.getByRole('button', { name: /apply/i }).click()
   await expect(page.getByText('Only 2 nearby dishes within 3 mi · Look farther')).toBeVisible()
   await page.getByRole('button', { name: 'Pass on Test Dish 1' }).click()
   await page.getByRole('button', { name: 'Pass on Test Dish 2' }).click()

@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     ? {
         output: 'export',
         distDir: 'dist',
+        typescript: { tsconfigPath: 'tsconfig.ios.json' },
         images: { unoptimized: true },
       }
     : {
