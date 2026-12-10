@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useDialogA11y } from '@/lib/dialog-a11y'
 import { CloseIcon, FilterIcon, LocationIcon, ResetIcon } from '@/app/components/icons/HungerIcons'
 import { CUISINE_TAGS, DIETARY_TAGS, HEALTH_CATEGORIES, SPICE_LEVELS } from '@/lib/tags'
@@ -89,6 +90,7 @@ export function FilterSheet({ open, onClose, filters, onChange, onApply, onClear
                   <LocationIcon size={18} className="text-hs-gold" />
                   {locationState === 'requesting' ? 'Requesting location…' : locationState === 'ready' ? 'Location ready' : 'Use my location'}
                 </button>
+                <Link href="/nearby" className="inline-flex min-h-11 items-center text-sm font-semibold text-hs-gold">Search by city or ZIP</Link>
                 <label htmlFor="discover-radius" className="mt-2 block text-xs text-hs-gray">Within {radius} miles</label>
                 <select id="discover-radius" value={radius} onChange={(event) => onRadiusChange(Number(event.target.value))}
                   className="mt-1 w-full min-h-11 rounded-xl border border-white/10 bg-hs-charcoal px-3 text-sm text-hs-cream">
@@ -96,7 +98,7 @@ export function FilterSheet({ open, onClose, filters, onChange, onApply, onClear
                 </select>
                 <p className="mt-2 text-xs text-hs-gray">Your distance stays selected. Hunger Swipes will ask before expanding it.</p>
                 {(locationState === 'denied' || locationState === 'unavailable') && (
-                  <p role="status" className="mt-2 text-xs text-hs-red">Location is unavailable. Choose For You or allow location access to use Nearby.</p>
+                  <p role="status" className="mt-2 text-xs text-hs-red">Location is unavailable. Search by city or ZIP, or enable location access.</p>
                 )}
               </div>
             )}

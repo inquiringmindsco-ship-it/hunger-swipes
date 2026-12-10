@@ -36,11 +36,17 @@ The app displays user-submitted food content. Reporting, blocking, moderation, a
 
 The location permission is used to show nearby food. Camera and photo-library permissions are requested only when the user chooses to post a food photo. Notification permission is user initiated.
 
-## Privacy label working answers
+## Privacy and retention audit
 
-The App Privacy draft covers Name, Email Address, Other User Contact Info, Photos or Videos, Other User Content, User ID, and Product Interaction. These support account access, food discovery, community posts, and profile features. Confirm Personalization and Analytics for Product Interaction because the app ranks content and records engagement.
+Build 19 at `d536d50` sent precise coordinates in query strings for Discover and Nearby. Posting could also send precise coordinates to the address search endpoint, which converted them into a Nominatim search bounding box. The production Vercel CLI returned 30 recent request records with path-only fields. It did not show the synthetic coordinate probe. Vercel documents search parameters in request details, so the absence of a match in the CLI does not establish that historical coordinates were never retained. The Vercel team is on Pro and its current and legacy drain endpoints both returned zero drains. [Vercel runtime logs](https://vercel.com/docs/logs/runtime)
 
-Confirm phone collection in seller flows, precise coordinate retention in hosting and mapping logs, and third-party tracking before publication. The current notification code handles the APNs token on device. The iOS release keeps paid recipe unlocking and Swipe Bucks redemption unavailable.
+Build 20 reduces device coordinates to two decimal places before entering app state or a network request. The approximate area is sent in a dedicated header. The backend rounds legacy coordinate parameters before querying Supabase. Nearby responses are private and uncached, the service worker skips API routes, and responses do not echo the caller's coordinates. App code does not write device coordinates to profile, engagement, or location tables. The production PostgREST schema exposed coordinate fields for places, sellers, catalog staging, and directory import centers. Their write paths store place and catalog data. Supabase query logs can receive geographic filter bounds derived from the approximate area. Historical Supabase or Nominatim logs were not inspected or erased. [Supabase log retention](https://supabase.com/docs/guides/observability/logs)
+
+Only the “Use my location” actions in Discover and Nearby request location. The posting flow uses manual place search. Address lookup sends the user-entered place address to Nominatim without an account ID or device-derived search bounds. The app keeps city and ZIP search available with location access declined. [OpenStreetMap Foundation privacy policy](https://osmfoundation.org/wiki/Privacy_Policy)
+
+The audit found no ad or attribution SDK, advertising identifier access, or advertising network requests wired into the release. The Impact affiliate integration is a site-verification meta tag. Food impact and impression records are first-party data used for app features and analytics. External restaurant and directions links open on user action. The production Vercel project reported no Web Analytics or Speed Insights and has no external analytics or moderation provider keys. Food photos use the manual moderation queue. Stripe checkout is excluded from the iOS runtime, and the client loads Stripe only on the web checkout path. Capacitor and Cordova declare no tracking in their manifests. The app manifest records UserDefaults reason `CA92.1` for the bundled Preferences plugin. [Capacitor privacy manifest guidance](https://capacitorjs.com/docs/v8/ios/privacy-manifest)
+
+Use the labels for Name, Email Address, Phone Number, Physical Address, Other User Contact Info, Coarse Location, Photos or Videos, Other User Content, User ID, and Product Interaction. The disclosures include account linkage and app functionality. Product Interaction also supports analytics and personalization. User ID supports first-party analytics, and Other User Content supports personalization. Apple treats coordinates at less than three decimal places as coarse location. [Apple App Privacy definitions](https://developer.apple.com/app-store/app-privacy-details/)
 
 ## Screenshots
 
@@ -49,7 +55,7 @@ Apple requires at least one screenshot for iPhone with Dynamic Island (medium di
 ## Release selections
 
 - Version: 1.0
-- Candidate build: 19
+- Submitted build: 20
 - Platform: iPhone only
 - Minimum iOS: 15.0
 - Category: Food & Drink
@@ -58,3 +64,7 @@ Apple requires at least one screenshot for iPhone with Dynamic Island (medium di
 - Release: Manual after approval
 - Encryption: only exempt/system-provided encryption; `ITSAppUsesNonExemptEncryption` is `NO`.
 - Review contact and demo-account credentials: enter securely in App Store Connect; never commit them.
+
+## Apple submission
+
+Apple received iOS 1.0 Build 20 on December 10, 2026 at 12:01 a.m. Central. App Store Connect showed **Waiting for Review** for the submission and its only review item. Build processing showed **Complete**, and Apple accepted the release without a missing export-compliance flag. The listing uses the native Discover screenshot, the verified reviewer login, published App Privacy disclosures, and manual release. [App Review submission](https://appstoreconnect.apple.com/apps/6823346337/distribution/reviewsubmissions/details/12a4cd1f-5a69-4480-88e5-0b6c5055ce25)

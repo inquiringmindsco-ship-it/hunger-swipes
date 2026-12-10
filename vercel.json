@@ -11,7 +11,7 @@
       "headers": [
         { "key": "Access-Control-Allow-Origin", "value": "capacitor://localhost" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
-        { "key": "Access-Control-Allow-Headers", "value": "Authorization, Content-Type" },
+        { "key": "Access-Control-Allow-Headers", "value": "Authorization, Content-Type, X-Hunger-Swipes-Area" },
         { "key": "Access-Control-Max-Age", "value": "86400" }
       ]
     },

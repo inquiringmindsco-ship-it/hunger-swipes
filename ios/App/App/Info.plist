@@ -29,7 +29,7 @@
   <key>NSCameraUsageDescription</key>
   <string>Hunger Swipes uses your camera so you can take photos of food you want to share.</string>
   <key>NSLocationWhenInUseUsageDescription</key>
-  <string>Hunger Swipes uses your location to find nearby food and local places.</string>
+  <string>When you choose Use my location, Hunger Swipes uses your approximate area to find nearby food and local places.</string>
   <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
   <string>Hunger Swipes uses your location to find nearby food while you use the app. It does not use your location in the background.</string>
   <key>NSPhotoLibraryUsageDescription</key>

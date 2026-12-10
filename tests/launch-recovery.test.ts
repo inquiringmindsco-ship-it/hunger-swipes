@@ -117,7 +117,7 @@ test('iOS release keeps signing, foreground location, and static-export safeguar
   const project = read('../ios/App/App.xcodeproj/project.pbxproj')
   const info = read('../ios/App/App/Info.plist')
   const exporter = read('../scripts/build-ios-export.mjs')
-  assert.match(project, /CURRENT_PROJECT_VERSION = 19;/)
+  assert.match(project, /CURRENT_PROJECT_VERSION = 20;/)
   assert.match(project, /DEVELOPMENT_TEAM = 39A3BYR7NN;/)
   assert.match(project, /CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/)
   assert.match(info, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/)
@@ -133,7 +133,7 @@ test('iOS production API permits only the Capacitor app origin', () => {
   assert.match(vercel, /"source": "\/api\/\(\.\*\)"/)
   assert.match(vercel, /"Access-Control-Allow-Origin", "value": "capacitor:\/\/localhost"/)
   assert.doesNotMatch(vercel, /"Access-Control-Allow-Origin", "value": "\*"/)
-  assert.match(vercel, /Authorization, Content-Type/)
+  assert.match(vercel, /Authorization, Content-Type, X-Hunger-Swipes-Area/)
 })
 
 test('App Store icon is a 1024px PNG without an alpha channel', () => {

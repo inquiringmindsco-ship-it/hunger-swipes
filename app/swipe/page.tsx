@@ -14,6 +14,7 @@ import { DishImage } from '@/app/components/DishImage'
 import FoodVideo from '@/app/components/FoodVideo'
 import { useAuth } from '@/lib/auth'
 import { authFetch, optionalAuthFetch } from '@/lib/auth-fetch'
+import { approximateNearbyArea, NEARBY_AREA_HEADER } from '@/lib/geo'
 import { hapticSwipe } from '@/lib/haptics'
 import { ACCOUNT_DISCOVERY_PREFERENCES_KEY, DEFAULT_DISCOVERY_PREFERENCES, hasActiveDiscoveryPreferences, readAccountDiscoveryPreferences, readDiscoveryPreferences, writeDiscoveryPreferences, type DiscoveryPreferences } from '@/lib/preferences'
 import { getSupabase } from '@/lib/supabase'
@@ -211,12 +212,12 @@ export default function SwipePage() {
       const spice = nextFilters.spiceLevel || preferences.spice
       if (spice > 0) params.set('spiceLevel', String(spice))
       for (const key of seenKeys.current) params.append('exclude', key)
-      if (nextMode === 'nearby' && coordinates) {
-        params.set('lat', String(coordinates.lat)); params.set('lng', String(coordinates.lng)); params.set('radius', String(nextRadius))
-      }
+      const nearbyArea = nextMode === 'nearby' ? coordinates : null
+      if (nearbyArea) params.set('radius', String(nextRadius))
+      const headers = nearbyArea ? { [NEARBY_AREA_HEADER]: `${nearbyArea.lat},${nearbyArea.lng}` } : undefined
       const controller = new AbortController()
       const timeout = window.setTimeout(() => controller.abort(), 10000)
-      const response = await optionalAuthFetch(`/api/dishes?${params}`, { signal: controller.signal }).finally(() => window.clearTimeout(timeout))
+      const response = await optionalAuthFetch(`/api/dishes?${params}`, { signal: controller.signal, headers, cache: 'no-store' }).finally(() => window.clearTimeout(timeout))
       const contentType = response.headers.get('content-type') || ''
       if (!response.ok || !contentType.includes('application/json')) {
         const text = await response.text().catch(() => '')
@@ -273,9 +274,13 @@ export default function SwipePage() {
     if (!navigator.geolocation) return setLocationState('unavailable')
     setLocationState('requesting')
     navigator.geolocation.getCurrentPosition(
-      (position) => { setCoordinates({ lat: position.coords.latitude, lng: position.coords.longitude }); setLocationState('ready') },
+      (position) => {
+        const area = approximateNearbyArea(position.coords.latitude, position.coords.longitude)
+        setCoordinates(area)
+        setLocationState(area ? 'ready' : 'unavailable')
+      },
       () => setLocationState('denied'),
-      { timeout: 10000, maximumAge: 300000, enableHighAccuracy: false },
+      { timeout: 10000, maximumAge: 0, enableHighAccuracy: false },
     )
   }, [])
 

@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { ChefHat, X, AlertCircle } from 'lucide-react'
 import { useDialogA11y } from '@/lib/dialog-a11y'
 import { apiFetch, getAuthToken } from '@/lib/auth-fetch'
-import RecipePaymentForm from '@/app/components/RecipePaymentForm'
 import { isIOS } from '@/lib/capacitor'
+
+const RecipePaymentForm = dynamic(() => import('@/app/components/RecipePaymentForm'), { ssr: false })
 
 export type RecipeSummary = {
   id: string
@@ -299,7 +301,7 @@ export default function RecipeUnlockSheet({ recipeId, dishId, sellerId, onClose 
           </>
         )}
 
-        {state.status === 'checkout' && (
+        {!iosApp && state.status === 'checkout' && (
           <>
             <Header title="Secure payment" />
             <RecipePaymentForm

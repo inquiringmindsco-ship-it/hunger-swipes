@@ -12,9 +12,6 @@ export async function GET(request: NextRequest) {
   const query = params.get('q')?.trim().slice(0, 240) || ''
   if (query.length < 5) return NextResponse.json({ error: 'Enter a fuller street address', suggestions: [] }, { status: 400 })
 
-  const latitude = Number(params.get('lat'))
-  const longitude = Number(params.get('lng'))
-  const hasCoordinates = params.has('lat') && params.has('lng') && Number.isFinite(latitude) && Number.isFinite(longitude)
   const providerParams = new URLSearchParams({
     q: query,
     format: 'jsonv2',
@@ -22,12 +19,6 @@ export async function GET(request: NextRequest) {
     limit: '5',
     countrycodes: 'us',
   })
-  if (hasCoordinates) {
-    const latitudeRadius = 0.5
-    const longitudeRadius = 0.65
-    providerParams.set('viewbox', `${longitude - longitudeRadius},${latitude + latitudeRadius},${longitude + longitudeRadius},${latitude - latitudeRadius}`)
-  }
-
   try {
     const response = await fetch(`${NOMINATIM_SEARCH_URL}?${providerParams}`, {
       headers: {
@@ -41,7 +32,7 @@ export async function GET(request: NextRequest) {
     const payload = await response.json()
     const suggestions = Array.isArray(payload) ? payload.map(mapNominatimAddress).filter(Boolean) : []
     return NextResponse.json({ suggestions, attribution: ADDRESS_SEARCH_ATTRIBUTION }, {
-      headers: { 'Cache-Control': 'private, max-age=300' },
+      headers: { 'Cache-Control': 'private, no-store' },
     })
   } catch {
     return NextResponse.json({ error: 'Address suggestions are temporarily unavailable', suggestions: [] }, { status: 503 })

@@ -6,7 +6,7 @@ import { mapOsmElement } from '../lib/openstreetmap-places.ts'
 import { findDuplicate } from '../lib/place-dedup.ts'
 import { formatPhone, getAppleMapsUrl, getCallUrl, getGoogleMapsUrl } from '../lib/place-actions.ts'
 import { scoreGoogleCandidate } from '../lib/google-places.ts'
-import { haversineMiles } from '../lib/geo.ts'
+import { approximateNearbyArea, haversineMiles, NEARBY_AREA_HEADER, readNearbyArea } from '../lib/geo.ts'
 import { assertTestMode, computeRecipeEcon, getStripe, getWebhookSecret } from '../lib/stripe.ts'
 import { readFileSync } from 'node:fs'
 import { cleanPlaceText, parsePlaceCoordinates } from '../lib/place-location.ts'
@@ -153,4 +153,13 @@ test('Stripe server configuration rejects live keys and malformed webhook secret
     if (originalWebhook === undefined) delete process.env.STRIPE_WEBHOOK_SECRET
     else process.env.STRIPE_WEBHOOK_SECRET = originalWebhook
   }
+})
+
+test('Nearby reduces location precision on device and for legacy requests', () => {
+  const approximate = { lat: 38.74, lng: -90.3 }
+  assert.deepEqual(approximateNearbyArea(38.73865432, -90.30318765), approximate)
+  assert.deepEqual(readNearbyArea(new Headers({ [NEARBY_AREA_HEADER]: '38.74,-90.3' }), new URLSearchParams()), approximate)
+  assert.deepEqual(readNearbyArea(new Headers(), new URLSearchParams('lat=38.73865432&lng=-90.30318765')), approximate)
+  assert.equal(readNearbyArea(new Headers(), new URLSearchParams('lat=&lng=0')), null)
+  assert.equal(readNearbyArea(new Headers({ [NEARBY_AREA_HEADER]: '100,-90.3' }), new URLSearchParams()), null)
 })
