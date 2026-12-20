@@ -450,7 +450,21 @@ export default function SwipePage() {
 
   const closeDiscoverTour = useCallback(() => setShowDiscoverTour(false), [])
 
-  const BrandHeader = () => <header className="sticky top-0 z-40 bg-hs-ink/90 backdrop-blur-md border-b border-white/[0.06] px-4 py-2 safe-top"><div className="max-w-md mx-auto flex items-center justify-between"><Link href="/swipe" className="flex items-center gap-2 min-w-0 overflow-hidden"><BrandMark size={30} className="shrink-0" /><span className="font-bold text-base text-hs-cream tracking-tight whitespace-nowrap truncate block max-w-[170px] sm:max-w-none">Hunger Swipes</span></Link><div className="ml-2 flex shrink-0 items-center gap-1"><button type="button" onClick={() => setShowDiscoverTour(true)} className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-hs-gray hover:bg-hs-soft hover:text-hs-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-hs-gold" aria-label="Show me around"><Eye size={20} aria-hidden="true" /></button>{!user && <Link href="/auth" className="shrink-0 text-sm font-semibold text-hs-gold hover:text-hs-gold-light transition whitespace-nowrap">Sign in</Link>}</div></div></header>
+  const BrandHeader = () => (
+    <header className="sticky top-0 z-40 bg-hs-ink/90 backdrop-blur-md border-b border-white/[0.06] px-4 py-2 safe-top"><div className="max-w-md mx-auto flex items-center justify-between"><Link href="/swipe" className="flex items-center gap-2 min-w-0 overflow-hidden"><BrandMark size={30} className="shrink-0" /><span className="font-bold text-base text-hs-cream tracking-tight whitespace-nowrap truncate block max-w-[170px] sm:max-w-none">Hunger Swipes</span></Link><div className="ml-2 flex shrink-0 items-center gap-1"><button type="button" onClick={() => setShowDiscoverTour(true)} className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-hs-gray hover:bg-hs-soft hover:text-hs-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-hs-gold" aria-label="Show me around"><Eye size={20} aria-hidden="true" /></button>{!user && <Link href="/auth" className="shrink-0 text-sm font-semibold text-hs-gold hover:text-hs-gold-light transition whitespace-nowrap">Sign in</Link>}</div></div>
+      {process.env.NEXT_PUBLIC_IOS_BUILD !== 'true' && (
+        <div className="mx-auto mt-1 flex max-w-md items-center justify-center gap-4 border-t border-white/10 pt-2">
+          <a href="https://apps.apple.com/us/app/hunger-swipes/id6823346337" className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-hs-gold">
+            <img src="/download-on-the-app-store.svg" width="120" height="40" alt="Download on the App Store" />
+          </a>
+          <span className="flex flex-col border-l border-white/15 pl-4 text-xs leading-tight text-hs-gray">
+            <span className="font-semibold text-hs-cream">Google Play</span>
+            Coming soon
+          </span>
+        </div>
+      )}
+    </header>
+  )
 
   const DiscoverShell = ({ children, includeModeSwitch = true }: { children: React.ReactNode; includeModeSwitch?: boolean }) => (
     <div className="min-h-screen bg-hs-ink flex flex-col">
