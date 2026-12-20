@@ -7,6 +7,8 @@ import { BrandMark } from "@/app/components/icons/HungerIcons";
 import MobileNav from "@/app/components/MobileNav";
 import PlaceActions from "@/app/components/PlaceActions";
 import PlaceImage from "@/app/components/PlaceImage";
+import { apiFetch } from "@/lib/auth-fetch";
+import { approximateNearbyArea, NEARBY_AREA_HEADER } from "@/lib/geo";
 
 type Place = {
   id: string;
@@ -36,13 +38,13 @@ export default function NearbyPage() {
   const [radius, setRadius] = useState(10);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(
-    "Search by area, or use your location for real distance ranking.",
+    "Search by area, or use your location for approximate distances.",
   );
 
-  async function load(url: string) {
+  async function load(url: string, headers?: HeadersInit) {
     setLoading(true);
     try {
-      const response = await fetch(url);
+      const response = await apiFetch(url, { headers, cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Nearby search failed");
       setPlaces(data.places || []);
@@ -63,12 +65,13 @@ export default function NearbyPage() {
       return setMessage("Location is unavailable. Search by area instead.");
     setMessage("Requesting your location…");
     navigator.geolocation.getCurrentPosition(
-      (position) =>
-        load(
-          `/api/nearby?lat=${position.coords.latitude}&lng=${position.coords.longitude}&radius=${radius}`,
-        ),
+      (position) => {
+        const location = approximateNearbyArea(position.coords.latitude, position.coords.longitude);
+        if (!location) return setMessage("Location is unavailable. Search by area instead.");
+        void load(`/api/nearby?radius=${radius}`, { [NEARBY_AREA_HEADER]: `${location.lat},${location.lng}` });
+      },
       () => setMessage("Location was not shared. Search by area instead."),
-      { timeout: 10000, maximumAge: 300000 },
+      { timeout: 10000, maximumAge: 0, enableHighAccuracy: false },
     );
   }
 

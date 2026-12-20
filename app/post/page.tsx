@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Camera, Check, ChefHat, LocateFixed, MapPin, Search, ChevronRight, Store } from 'lucide-react'
+import { ArrowLeft, Camera, Check, ChefHat, MapPin, Search, ChevronRight, Store } from 'lucide-react'
 import MobileNav from '@/app/components/MobileNav'
 import { BrandMark } from '@/app/components/icons/HungerIcons'
 import { useAuth } from '@/lib/auth'
@@ -22,7 +22,6 @@ export default function CommunityPostPage() {
   const [placeId, setPlaceId] = useState('')
   const [requestedPlaceId, setRequestedPlaceId] = useState('')
   const [query, setQuery] = useState('')
-  const [coordinates, setCoordinates] = useState<{lat: number; lng: number} | null>(null)
   const [searching, setSearching] = useState(false)
   const [manual, setManual] = useState(false)
   const [newPlace, setNewPlace] = useState('')
@@ -63,8 +62,8 @@ export default function CommunityPostPage() {
   }, [])
   useEffect(() => {
     const timer = setTimeout(async () => {
-      // Do not dump the full place list before the user has typed or requested location.
-      if (!query.trim() && !coordinates) {
+      // Do not dump the full place list before the user has typed.
+      if (!query.trim()) {
         if (!requestedPlaceId) setPlaces([])
         return
       }
@@ -73,15 +72,13 @@ export default function CommunityPostPage() {
         const params = new URLSearchParams({ limit: '30' })
         if (requestedPlaceId && !query.trim()) params.set('id', requestedPlaceId)
         if (query.trim()) params.set('q', query.trim())
-        if (coordinates) { params.set('lat', String(coordinates.lat)); params.set('lng', String(coordinates.lng)) }
-        const endpoint = coordinates && !query.trim() && !requestedPlaceId ? `/api/nearby?lat=${coordinates.lat}&lng=${coordinates.lng}&radius=15` : `/api/places?${params}`
-        const response = await apiFetch(endpoint)
+        const response = await apiFetch(`/api/places?${params}`)
         const data = await response.json()
         setPlaces(data.places || [])
       } catch { setPlaces([]) } finally { setSearching(false) }
     }, query ? 300 : 0)
     return () => clearTimeout(timer)
-  }, [query, coordinates, requestedPlaceId])
+  }, [query, requestedPlaceId])
 
   async function handlePickPhoto(source?: 'camera' | 'photos' | 'prompt') {
     const picked = await pickImage({ source: source || 'prompt' })
@@ -101,14 +98,6 @@ export default function CommunityPostPage() {
     }
   }
 
-  function useLocation() {
-    if (!navigator.geolocation) return setError('Location is not available in this browser')
-    navigator.geolocation.getCurrentPosition(position => {
-      setCoordinates({ lat: position.coords.latitude, lng: position.coords.longitude })
-      setError('')
-    }, () => setError('Location was not shared. You can still search by name, food type, or area.'), { timeout: 10000, maximumAge: 300000 })
-  }
-
   async function searchAddress() {
     const address = location.trim()
     if (address.length < 5) return setError('Enter a fuller street address, including city/state or ZIP when possible')
@@ -117,10 +106,6 @@ export default function CommunityPostPage() {
     setError('')
     try {
       const params = new URLSearchParams({ q: address })
-      if (coordinates) {
-        params.set('lat', String(coordinates.lat))
-        params.set('lng', String(coordinates.lng))
-      }
       const response = await authFetch(`/api/places/address-search?${params}`)
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Could not search addresses')
@@ -322,15 +307,6 @@ export default function CommunityPostPage() {
                   placeholder="Search restaurants, food, area…"
                 />
               </div>
-              <button
-                type="button"
-                onClick={useLocation}
-                aria-label="Use my location"
-                title="Use my location"
-                className="w-12 h-12 rounded-2xl border border-white/[0.08] bg-hs-charcoal flex items-center justify-center text-hs-gold hover:bg-hs-soft transition"
-              >
-                <LocateFixed size={20} />
-              </button>
             </div>
 
             <div className="max-h-64 space-y-2 overflow-y-auto scrollbar-hide rounded-2xl border border-white/[0.06] bg-hs-charcoal p-3">
@@ -338,19 +314,10 @@ export default function CommunityPostPage() {
                 <p className="text-sm text-hs-gray p-3">Searching…</p>
               ) : places.length === 0 ? (
                 <div className="space-y-2 p-2">
-                  {!query.trim() && !coordinates && !requestedPlaceId && (
-                    <>
-                      <p className="text-sm text-hs-gray">Search by place name, food type, or area, or use your location.</p>
-                      <button
-                        type="button"
-                        onClick={useLocation}
-                        className="mt-1 inline-flex items-center gap-2 text-sm font-semibold text-hs-gold hover:text-hs-gold-light transition"
-                      >
-                        <LocateFixed size={16} /> Use my location
-                      </button>
-                    </>
+                  {!query.trim() && !requestedPlaceId && (
+                    <p className="text-sm text-hs-gray">Search by place name, food type, or area.</p>
                   )}
-                  {(query.trim() || coordinates || requestedPlaceId) && <p className="text-sm text-hs-gray">No places found. Try a different search or add a new place below.</p>}
+                  {(query.trim() || requestedPlaceId) && <p className="text-sm text-hs-gray">No places found. Try a different search or add a new place below.</p>}
                 </div>
               ) : (
                 places.map(place => (

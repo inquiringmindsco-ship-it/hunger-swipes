@@ -64,11 +64,15 @@ test('nearby exhaustion asks before expanding and does not loop the same dishes'
   const nearby = fixtureDishes.slice(0, 2).map((dish, index) => ({ ...dish, distance_miles: index * 0.4 }))
   const farther = fixtureDishes.slice(2, 5).map((dish, index) => ({ ...dish, distance_miles: 4.3 + index * 0.3 }))
   let expansionExcludes: string[] = []
+  const nearbyRequests: { url: URL; area?: string }[] = []
 
   await page.route('**/api/dishes?**', (route) => {
     const url = new URL(route.request().url())
     const radius = Number(url.searchParams.get('radius') || 3)
-    if (url.searchParams.get('mode') === 'nearby' && radius === 5) expansionExcludes = url.searchParams.getAll('exclude')
+    if (url.searchParams.get('mode') === 'nearby') {
+      nearbyRequests.push({ url, area: route.request().headers()['x-hunger-swipes-area'] })
+      if (radius === 5) expansionExcludes = url.searchParams.getAll('exclude')
+    }
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -77,7 +81,18 @@ test('nearby exhaustion asks before expanding and does not loop the same dishes'
   })
 
   await page.goto('/swipe')
+  await expect(page.getByRole('heading', { name: 'Test Dish 1' })).toBeVisible()
+  await expect(page.getByText('Only 2 nearby dishes within 3 mi · Look farther')).not.toBeVisible()
+  expect(nearbyRequests).toHaveLength(0)
+  await page.getByRole('button', { name: /filters/i }).click()
+  await page.getByRole('radio', { name: 'nearby' }).click()
+  await page.getByRole('button', { name: 'Use my location' }).click()
+  await expect(page.getByRole('button', { name: 'Location ready' })).toBeVisible()
+  await page.getByRole('button', { name: /apply/i }).click()
   await expect(page.getByText('Only 2 nearby dishes within 3 mi · Look farther')).toBeVisible()
+  await expect.poll(() => nearbyRequests[0]?.area).toBe('38.74,-90.3')
+  expect(nearbyRequests[0].url.searchParams.has('lat')).toBe(false)
+  expect(nearbyRequests[0].url.searchParams.has('lng')).toBe(false)
   await page.getByRole('button', { name: 'Pass on Test Dish 1' }).click()
   await page.getByRole('button', { name: 'Pass on Test Dish 2' }).click()
   await expect(page.getByRole('heading', { name: 'That’s everything within 3 miles' })).toBeVisible()

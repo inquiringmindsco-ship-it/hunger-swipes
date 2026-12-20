@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { getRequestUser } from '@/lib/server-auth'
 import { boundedLimit, buildDiscoverDeck, diversifyFoodOrder, isOwnedManagedPhotoUrl, isPublishableDishName, mapCommunityPost, mapOfficialDish, mapPlaceStagingCard } from '@/lib/food'
-import { haversineMiles } from '@/lib/geo'
+import { haversineMiles, readNearbyArea } from '@/lib/geo'
 import { normalizeDishAllergens, normalizeDishIngredients, normalizeServingSize } from '@/lib/dish-details'
 
 export async function GET(request: NextRequest) {
@@ -21,11 +21,10 @@ export async function GET(request: NextRequest) {
     const mode = searchParams.get('mode') || 'for-you'
     const offset = Math.max(0, Math.min(Number.parseInt(searchParams.get('offset') || '0', 10) || 0, 500))
     const excludedByClient = new Set(searchParams.getAll('exclude').filter((value) => /^(official|community|place_staging):[0-9a-f-]{36}$/i.test(value)).slice(0, 100))
-    const lat = Number(searchParams.get('lat'))
-    const lng = Number(searchParams.get('lng'))
+    const nearbyArea = mode === 'nearby' ? readNearbyArea(request.headers, searchParams) : null
     const radius = Math.min(Math.max(Number(searchParams.get('radius')) || 3, 1), 15)
     if (!['for-you', 'nearby', 'following', 'trending'].includes(mode)) return NextResponse.json({ error: 'Invalid feed mode', dishes: [] }, { status: 400 })
-    if (mode === 'nearby' && (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180)) {
+    if (mode === 'nearby' && !nearbyArea) {
       return NextResponse.json({ error: 'Location is required for Nearby', code: 'LOCATION_REQUIRED', dishes: [] }, { status: 400 })
     }
 
@@ -124,7 +123,7 @@ export async function GET(request: NextRequest) {
     }
 
     const [{ data: official, error: officialError }, { data: community, error: communityError }] = await Promise.all([officialQuery, communityQuery])
-    if (officialError || communityError) return NextResponse.json({ error: officialError?.message || communityError?.message, dishes: [] }, { status: 500 })
+    if (officialError || communityError) return NextResponse.json({ error: 'Unable to load dishes', dishes: [] }, { status: 500 })
 
     // Place-backed starter cards: active places with a temporary staging image that
     // do not already have an active official dish representing them. This gives
@@ -145,7 +144,8 @@ export async function GET(request: NextRequest) {
         // deck shows zero of them until the owner/admin explicitly approves rights.
         .eq('place_image_candidates.rights_status', 'approved')
         .eq('place_image_candidates.usage_status', 'temporary_staging')
-      if (mode === 'nearby' && Number.isFinite(lat) && Number.isFinite(lng)) {
+      if (nearbyArea) {
+        const { lat, lng } = nearbyArea
         const latitudeDelta = radius / 69
         const longitudeDelta = radius / (69 * Math.max(Math.cos(lat * Math.PI / 180), 0.01))
         placeStagingQuery = placeStagingQuery
@@ -155,7 +155,7 @@ export async function GET(request: NextRequest) {
           .lte('longitude', lng + longitudeDelta)
       }
       const { data: placeRows, error: placeError } = await placeStagingQuery.limit(200)
-      if (placeError) console.error('place staging query error', placeError)
+      if (placeError) console.error('place staging query error', placeError.code)
       else {
         const representedPlaceIds = new Set((official || []).map((d: any) => d.place_id).filter(Boolean))
         placeStagingItems = (placeRows || [])
@@ -201,11 +201,11 @@ export async function GET(request: NextRequest) {
       .filter((item: any) => !excluded.has(`${item.content_kind}:${item.id}`))
       .map((item: any) => ({ ...item, saved: savedKeys.has(`${item.content_kind}:${item.id}`) }))
       .map((item: any) => {
-        if (mode !== 'nearby') return item
+        if (!nearbyArea) return item
         const itemLat = Number(item.seller?.latitude)
         const itemLng = Number(item.seller?.longitude)
         if (!Number.isFinite(itemLat) || !Number.isFinite(itemLng)) return null
-        return { ...item, distance_miles: Math.round(haversineMiles(lat, lng, itemLat, itemLng) * 10) / 10 }
+        return { ...item, distance_miles: Math.round(haversineMiles(nearbyArea.lat, nearbyArea.lng, itemLat, itemLng) * 10) / 10 }
       })
       .filter((item: any): item is NonNullable<typeof item> => Boolean(item))
       .filter((item: any) => mode !== 'nearby' || item.distance_miles <= radius)
@@ -252,7 +252,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ dishes: result, hasMore: page.length > limit, nextOffset: offset + Math.min(limit, page.length) })
+    return NextResponse.json({ dishes: result, hasMore: page.length > limit, nextOffset: offset + Math.min(limit, page.length) }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (err: any) {
     return NextResponse.json({ error: err.message, dishes: [] }, { status: 500 })
   }

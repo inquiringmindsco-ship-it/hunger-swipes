@@ -34,7 +34,7 @@ export default function PrivacyPage() {
 
       <section className="mt-6 space-y-4">
         <h2 className="text-xl font-bold">Location</h2>
-        <p>Precise browser or device location is requested only when you choose Nearby / “Use my location.” Location is used to rank nearby Places and dishes, then discarded from memory as soon as the request completes. You can use Discover in For You or Trending modes without sharing location.</p>
+        <p>When you choose “Use my location” in Nearby, Hunger Swipes reduces the device coordinates to an approximate area before sending it to our service. We use that area to find nearby places and dishes. You can search by city or ZIP without sharing device location. A place address you submit is used to list that place. Our address lookup provider receives the address you enter.</p>
       </section>
 
       <section className="mt-6 space-y-4">
@@ -59,7 +59,7 @@ export default function PrivacyPage() {
 
       <section className="mt-6 space-y-4">
         <h2 className="text-xl font-bold">Third-party providers</h2>
-        <p>When Google Place imagery is enabled and displayed, the app requests current Place and photo information from Google Maps Platform. Google may receive request information such as your IP address and browser details. See the <a className="text-[#FF5722] underline" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a>. OpenStreetMap provider identity and permitted Place directory metadata are retained for attribution and deduplication.</p>
+        <p>When Google Place imagery is enabled and displayed, the app requests current Place and photo information from Google Maps Platform. Hunger Swipes requests Google Place photos through its service using public place identifiers. See the <a className="text-[#FF5722] underline" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a>. OpenStreetMap provider identity and permitted Place directory metadata are retained for attribution and deduplication.</p>
       </section>
 
       <section className="mt-6 space-y-4">

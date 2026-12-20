@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isOwnedManagedPhotoUrl } from '@/lib/food'
+import { replaceRemovedCommunityPlaceImage } from '@/lib/place-images'
 import { getRequestUser } from '@/lib/server-auth'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 
-/**
- * Account deletion endpoint.
- * Deletes the authenticated Supabase auth user and anonymizes related records.
- * This endpoint is intentionally strict: it only acts on the currently authenticated user.
- */
 export async function DELETE(request: NextRequest) {
   const user = await getRequestUser(request)
   if (!user) {
@@ -19,28 +16,54 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    // Anonymize profile data before deleting the auth record so any FK cascades
-    // leave behind minimal personal information.
-    await admin
-      .from('profiles')
-      .update({ full_name: null, username: null, email: null, avatar_url: null, bio: null, updated_at: new Date().toISOString() })
-      .eq('id', user.id)
-
-    await admin
+    const { data: posts, error: postsError } = await admin
       .from('community_food_posts')
-      .update({ user_id: null, username: 'deleted-user', status: 'deleted', moderation_status: 'removed' })
+      .update({ status: 'removed', moderation_status: 'removed' })
       .eq('user_id', user.id)
+      .select('place_id, photo_url')
+    if (postsError) throw postsError
 
-    // Delete the auth user. Related rows with ON DELETE CASCADE will be removed.
-    const { error } = await admin.auth.admin.deleteUser(user.id)
-    if (error) {
-      console.error('Failed to delete user:', error)
-      return NextResponse.json({ error: 'Account deletion failed' }, { status: 500 })
+    const photoPaths = new Set<string>()
+    const storagePrefix = '/storage/v1/object/public/dish-photos/'
+    for (const post of posts ?? []) {
+      await replaceRemovedCommunityPlaceImage(admin, post.place_id, post.photo_url)
+      if (isOwnedManagedPhotoUrl(post.photo_url, user.id)) {
+        photoPaths.add(decodeURIComponent(new URL(post.photo_url).pathname.slice(storagePrefix.length)))
+      }
     }
 
+    // Leave post records in place until media cleanup succeeds so a retry can recover.
+    if (photoPaths.size) {
+      const { error } = await admin.storage.from('dish-photos').remove([...photoPaths])
+      if (error) throw error
+    }
+
+    const { error: hideRecipesError } = await admin.from('recipes')
+      .update({ status: 'removed', published: false })
+      .eq('creator_user_id', user.id)
+    if (hideRecipesError) throw hideRecipesError
+
+    const { error: handlesError } = await admin.from('handles')
+      .delete()
+      .eq('owner_type', 'user')
+      .eq('owner_id', user.id)
+    if (handlesError) throw handlesError
+
+    const { error: profilesError } = await admin.from('food_profiles')
+      .delete()
+      .eq('owner_type', 'user')
+      .eq('owner_id', user.id)
+    if (profilesError) throw profilesError
+
+    const { error: removePostsError } = await admin.from('community_food_posts').delete().eq('user_id', user.id)
+    if (removePostsError) throw removePostsError
+
+    const { error } = await admin.auth.admin.deleteUser(user.id)
+    if (error) throw error
+
     return NextResponse.json({ ok: true })
-  } catch (err: any) {
-    console.error('Account deletion error:', err)
-    return NextResponse.json({ error: err.message || 'Account deletion failed' }, { status: 500 })
+  } catch (error) {
+    console.error('Account deletion failed:', error)
+    return NextResponse.json({ error: 'Account deletion failed. Please try again or contact support.' }, { status: 500 })
   }
 }

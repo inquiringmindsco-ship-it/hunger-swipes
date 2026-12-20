@@ -8,10 +8,12 @@ const configuredSupabaseHost = (() => {
 })()
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_IOS_BUILD: String(isIOSBuild) },
   ...(isIOSBuild
     ? {
         output: 'export',
         distDir: 'dist',
+        typescript: { tsconfigPath: 'tsconfig.ios.json' },
         images: { unoptimized: true },
       }
     : {

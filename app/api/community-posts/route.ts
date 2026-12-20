@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { getRequestUser } from '@/lib/server-auth'
 import { boundedLimit, isOwnedManagedPhotoUrl, mapCommunityPost } from '@/lib/food'
-import { classifyFoodImage, computeImageFingerprint, hammingDistance, ModerationResult } from '@/lib/moderation'
+import { classifyFoodImage, computeImageFingerprint, hammingDistance } from '@/lib/moderation'
 import { promoteApprovedCommunityPlaceImage } from '@/lib/place-images'
 import { safeRemoveStoredImage } from '@/lib/storage-cleanup'
 
@@ -44,21 +44,12 @@ export async function POST(request: NextRequest) {
   const creatorName = String(user.user_metadata?.full_name || user.email?.split('@')[0] || 'Community member').slice(0, 100)
   const numericPrice = Number(body.price)
 
-  // Compute or trust hash from upload step. For security, re-download and hash the stored image.
-  let imageHash = typeof body.image_hash === 'string' ? body.image_hash : ''
-  let perceptualHash = typeof body.perceptual_hash === 'string' ? body.perceptual_hash : ''
-  if (!imageHash || !perceptualHash) {
-    try {
-      const res = await fetch(body.photo_url)
-      if (res.ok) {
-        const fp = await computeImageFingerprint(await res.arrayBuffer())
-        imageHash = fp.imageHash
-        perceptualHash = fp.perceptualHash
-      }
-    } catch {
-      // fallback: leave blank; duplicate detection will be limited
-    }
+  // Derive moderation inputs from the stored upload on the server.
+  const uploadedImage = await fetch(body.photo_url).catch(() => null)
+  if (!uploadedImage?.ok) {
+    return NextResponse.json({ error: 'The uploaded photo could not be verified. Please upload it again.' }, { status: 422 })
   }
+  const { imageHash, perceptualHash } = await computeImageFingerprint(await uploadedImage.arrayBuffer())
 
   // Duplicate detection: exact hash match or close perceptual hash.
   let duplicateOf: string | null = null
@@ -90,21 +81,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Classification from upload step; if absent, classify now.
-  let moderation: ModerationResult | undefined
-  const providedStatus = typeof body.moderation_status === 'string' ? body.moderation_status : ''
-  if (!providedStatus || !providedStatus.match(/^(approved|rejected|pending_review)$/)) {
-    moderation = await classifyFoodImage(body.photo_url)
-  } else {
-    moderation = {
-      status: providedStatus as any,
-      confidence: Number(body.moderation_confidence) || 0,
-      safetyPassed: providedStatus === 'approved' || providedStatus === 'pending_review',
-      foodRelevancePassed: providedStatus === 'approved',
-      reasons: Array.isArray(body.moderation_reasons) ? body.moderation_reasons : ['Provided by upload'],
-      service: typeof body.moderation_service === 'string' ? body.moderation_service : 'manual',
-    }
-  }
+  const moderation = await classifyFoodImage(body.photo_url)
 
   // Duplicates of rejected content or strong duplicate signals go to review.
   let finalStatus = moderation.status

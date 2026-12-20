@@ -14,6 +14,7 @@ import { DishImage } from '@/app/components/DishImage'
 import FoodVideo from '@/app/components/FoodVideo'
 import { useAuth } from '@/lib/auth'
 import { authFetch, optionalAuthFetch } from '@/lib/auth-fetch'
+import { approximateNearbyArea, NEARBY_AREA_HEADER } from '@/lib/geo'
 import { hapticSwipe } from '@/lib/haptics'
 import { ACCOUNT_DISCOVERY_PREFERENCES_KEY, DEFAULT_DISCOVERY_PREFERENCES, hasActiveDiscoveryPreferences, readAccountDiscoveryPreferences, readDiscoveryPreferences, writeDiscoveryPreferences, type DiscoveryPreferences } from '@/lib/preferences'
 import { getSupabase } from '@/lib/supabase'
@@ -211,12 +212,12 @@ export default function SwipePage() {
       const spice = nextFilters.spiceLevel || preferences.spice
       if (spice > 0) params.set('spiceLevel', String(spice))
       for (const key of seenKeys.current) params.append('exclude', key)
-      if (nextMode === 'nearby' && coordinates) {
-        params.set('lat', String(coordinates.lat)); params.set('lng', String(coordinates.lng)); params.set('radius', String(nextRadius))
-      }
+      const nearbyArea = nextMode === 'nearby' ? coordinates : null
+      if (nearbyArea) params.set('radius', String(nextRadius))
+      const headers = nearbyArea ? { [NEARBY_AREA_HEADER]: `${nearbyArea.lat},${nearbyArea.lng}` } : undefined
       const controller = new AbortController()
       const timeout = window.setTimeout(() => controller.abort(), 10000)
-      const response = await optionalAuthFetch(`/api/dishes?${params}`, { signal: controller.signal }).finally(() => window.clearTimeout(timeout))
+      const response = await optionalAuthFetch(`/api/dishes?${params}`, { signal: controller.signal, headers, cache: 'no-store' }).finally(() => window.clearTimeout(timeout))
       const contentType = response.headers.get('content-type') || ''
       if (!response.ok || !contentType.includes('application/json')) {
         const text = await response.text().catch(() => '')
@@ -273,21 +274,15 @@ export default function SwipePage() {
     if (!navigator.geolocation) return setLocationState('unavailable')
     setLocationState('requesting')
     navigator.geolocation.getCurrentPosition(
-      (position) => { setCoordinates({ lat: position.coords.latitude, lng: position.coords.longitude }); setLocationState('ready') },
+      (position) => {
+        const area = approximateNearbyArea(position.coords.latitude, position.coords.longitude)
+        setCoordinates(area)
+        setLocationState(area ? 'ready' : 'unavailable')
+      },
       () => setLocationState('denied'),
-      { timeout: 10000, maximumAge: 300000, enableHighAccuracy: false },
+      { timeout: 10000, maximumAge: 0, enableHighAccuracy: false },
     )
   }, [])
-
-  useEffect(() => {
-    if (locationState === 'idle') requestLocation()
-  }, [locationState, requestLocation])
-
-  useEffect(() => {
-    if (!coordinates || feedTab !== 'for-you' || !preferencesReady || authLoading || !discoveryModeReady) return
-    setFeedTab('nearby')
-    void fetchDishes({ reset: true, nextMode: 'nearby' })
-  }, [authLoading, coordinates, discoveryModeReady, feedTab, preferencesReady])
 
   const doAdvance = useCallback(() => {
     const pending = pendingAdvance.current
@@ -373,7 +368,6 @@ export default function SwipePage() {
     setShowFilters(false)
     void fetchDishes({ reset: true, nextFilters: EMPTY_FILTERS, nextMode: 'for-you', nextDiscoveryMode: discoveryMode })
   }
-  const changeMode = (mode: typeof feedTab) => { setFeedTab(mode); if (mode === 'nearby' && !coordinates && locationState === 'idle') requestLocation() }
   const changeRadius = (nextRadius: number) => {
     const nextPreferences = { ...preferences, distanceMiles: nextRadius }
     setRadius(nextRadius)
@@ -456,7 +450,21 @@ export default function SwipePage() {
 
   const closeDiscoverTour = useCallback(() => setShowDiscoverTour(false), [])
 
-  const BrandHeader = () => <header className="sticky top-0 z-40 bg-hs-ink/90 backdrop-blur-md border-b border-white/[0.06] px-4 py-2 safe-top"><div className="max-w-md mx-auto flex items-center justify-between"><Link href="/swipe" className="flex items-center gap-2 min-w-0 overflow-hidden"><BrandMark size={30} className="shrink-0" /><span className="font-bold text-base text-hs-cream tracking-tight whitespace-nowrap truncate block max-w-[170px] sm:max-w-none">Hunger Swipes</span></Link><div className="ml-2 flex shrink-0 items-center gap-1"><button type="button" onClick={() => setShowDiscoverTour(true)} className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-hs-gray hover:bg-hs-soft hover:text-hs-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-hs-gold" aria-label="Show me around"><Eye size={20} aria-hidden="true" /></button>{!user && <Link href="/auth" className="shrink-0 text-sm font-semibold text-hs-gold hover:text-hs-gold-light transition whitespace-nowrap">Sign in</Link>}</div></div></header>
+  const BrandHeader = () => (
+    <header className="sticky top-0 z-40 bg-hs-ink/90 backdrop-blur-md border-b border-white/[0.06] px-4 py-2 safe-top"><div className="max-w-md mx-auto flex items-center justify-between"><Link href="/swipe" className="flex items-center gap-2 min-w-0 overflow-hidden"><BrandMark size={30} className="shrink-0" /><span className="font-bold text-base text-hs-cream tracking-tight whitespace-nowrap truncate block max-w-[170px] sm:max-w-none">Hunger Swipes</span></Link><div className="ml-2 flex shrink-0 items-center gap-1"><button type="button" onClick={() => setShowDiscoverTour(true)} className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-hs-gray hover:bg-hs-soft hover:text-hs-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-hs-gold" aria-label="Show me around"><Eye size={20} aria-hidden="true" /></button>{!user && <Link href="/auth" className="shrink-0 text-sm font-semibold text-hs-gold hover:text-hs-gold-light transition whitespace-nowrap">Sign in</Link>}</div></div>
+      {process.env.NEXT_PUBLIC_IOS_BUILD !== 'true' && (
+        <div className="mx-auto mt-1 flex max-w-md items-center justify-center gap-4 border-t border-white/10 pt-2">
+          <a href="https://apps.apple.com/us/app/hunger-swipes/id6823346337" className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-hs-gold">
+            <img src="/download-on-the-app-store.svg" width="120" height="40" alt="Download on the App Store" />
+          </a>
+          <span className="flex flex-col border-l border-white/15 pl-4 text-xs leading-tight text-hs-gray">
+            <span className="font-semibold text-hs-cream">Google Play</span>
+            Coming soon
+          </span>
+        </div>
+      )}
+    </header>
+  )
 
   const DiscoverShell = ({ children, includeModeSwitch = true }: { children: React.ReactNode; includeModeSwitch?: boolean }) => (
     <div className="min-h-screen bg-hs-ink flex flex-col">
@@ -711,7 +719,7 @@ export default function SwipePage() {
           </div>
         </div>
       )}
-      <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} filters={filters} onChange={setFilters} onApply={applyFilters} onClear={clearFilters} mode={feedTab} onModeChange={changeMode} canUseFollowing={Boolean(user)} radius={radius} onRadiusChange={changeRadius} locationState={locationState} onRequestLocation={requestLocation} />
+      <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} filters={filters} onChange={setFilters} onApply={applyFilters} onClear={clearFilters} mode={feedTab} onModeChange={setFeedTab} canUseFollowing={Boolean(user)} radius={radius} onRadiusChange={changeRadius} locationState={locationState} onRequestLocation={requestLocation} />
       <MobileNav />
       <TutorialCoachMark open={showDiscoverTour} steps={DISCOVER_TOUR_STEPS} storageKey={DISCOVER_TOUR_KEY} onClose={closeDiscoverTour} />
     </div>
